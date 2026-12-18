@@ -13,6 +13,8 @@
             {% for i in range(0, 11) %}<option value="{{ i }}">{{ i }} 级</option>{% endfor %}
           </select>
           <button class="button primary" id="add-save">设定用户认证等级</button>
+          <button class="button" id="sync-all">批量同步全部洛谷绑定用户</button>
+          <span id="sync-all-msg" style="color:#999;font-size:12px"></span>
           <span style="color:#999;font-size:12px">颜色规则:1-2 级灰 / 3-5 级绿 / 6-7 级蓝 / 8-10 级金</span>
         </div>
         <table class="data-table" id="user-table">
@@ -71,6 +73,27 @@
     $('user-empty').style.display = document.querySelectorAll('.user-row').length ? 'none' : '';
   }
   updateEmpty();
+
+  /* 批量同步全部已绑定洛谷账号的用户（人工设定的等级不会被覆盖） */
+  $('sync-all').onclick = function () {
+    var btn = $('sync-all');
+    var msg = $('sync-all-msg');
+    btn.disabled = true;
+    msg.textContent = '同步中…（按绑定人数可能需要一会儿）';
+    fetch('/reward/luogu/sync-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: '',
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      btn.disabled = false;
+      if (!j || !j.ok) { msg.textContent = '同步失败'; return; }
+      msg.textContent = '同步完成:' + j.synced + ' 成功 / ' + j.failed + ' 失败';
+      setTimeout(function () { location.reload(); }, 1500);
+    }).catch(function () {
+      btn.disabled = false;
+      msg.textContent = '同步失败';
+    });
+  };
 
   /* 添加/设定用户等级 */
   $('add-save').onclick = function () {

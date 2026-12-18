@@ -1,0 +1,96 @@
+{% extends "layout/immersive.html" %}
+{% block content %}
+<div class="row"><div class="columns">
+  <div class="immersive--content immersive--center">
+    <h1>{{ _('Sign Up') }}</h1>
+    <form method="POST" captcha>
+      <div class="row"><div class="columns">
+        <label class="inverse material textbox">
+          {{ _('Email') }}
+          <input name="mail" type="text" autofocus>
+        </label>
+      </div></div>
+      <div class="row"><div class="columns">
+        <div class="text-center">
+          {{ captcha|safe }}
+          <input id="submit" type="submit" value="{{ _('Send Verification Email') }}" class="inverse expanded rounded primary button">
+        </div>
+      </div></div>
+    </form>
+
+    {# 洛谷注册入口：与邮箱注册并列。系统设置关闭时由注入脚本移除本区块，后端接口也会拒绝 #}
+    <div class="row" id="award-luogu-register"><div class="columns">
+      <div style="border-top:1px solid rgba(128,128,128,.35);margin:18px 0 14px"></div>
+      <div style="text-align:center;font-size:13px;opacity:.8;margin-bottom:10px">或使用洛谷账号注册</div>
+      <label class="inverse material textbox">
+        洛谷 UID
+        <input id="award-luogu-uid" type="number" min="1" autocomplete="off">
+      </label>
+      <div class="text-center" style="margin-top:8px">
+        <input type="button" id="award-luogu-code-btn" value="获取验证码" class="inverse expanded rounded primary button">
+      </div>
+      <div id="award-luogu-code" style="display:none;text-align:center;margin-top:12px;font-size:13px">
+        验证码：<b id="award-luogu-code-text" style="font-family:monospace;letter-spacing:2px"></b>
+        <div style="opacity:.75;font-size:12px;margin-top:4px">请将此验证码添加于洛谷个人签名中，验证完后可以删除。</div>
+      </div>
+      <div class="text-center" style="margin-top:8px">
+        <input type="button" id="award-luogu-verify" value="验证" class="inverse expanded rounded button">
+      </div>
+      <div id="award-luogu-msg" style="text-align:center;color:#ffb4b4;font-size:12px;margin-top:8px"></div>
+    </div></div>
+  </div>
+</div></div>
+<script>
+(function () {
+  var uidEl = document.getElementById('award-luogu-uid');
+  var codeBtn = document.getElementById('award-luogu-code-btn');
+  var verifyBtn = document.getElementById('award-luogu-verify');
+  var msg = document.getElementById('award-luogu-msg');
+  if (!uidEl || !codeBtn) return;
+
+  function post(url, data) {
+    var body = Object.keys(data).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]);
+    }).join('&');
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: body,
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) return { ok: true, data: j };
+      // Hydro 的错误把具体提示放在 error.params[0]
+      var e = j && j.error;
+      return { ok: false, message: (e && ((e.params && e.params[0]) || e.message || e.name)) || '请求失败' };
+    }).catch(function () { return { ok: false, message: '网络错误,请稍后重试' }; });
+  }
+  function uid() { return parseInt(uidEl.value, 10) || 0; }
+
+  codeBtn.onclick = function () {
+    var u = uid();
+    if (!(u > 0)) { msg.textContent = '请填写正确的洛谷 UID'; return; }
+    msg.textContent = '';
+    codeBtn.disabled = true;
+    post('/award/luogu/code', { type: 'register', luoguUid: u }).then(function (r) {
+      codeBtn.disabled = false;
+      if (!r.ok) { msg.textContent = r.message; return; }
+      document.getElementById('award-luogu-code-text').textContent = r.data.code;
+      document.getElementById('award-luogu-code').style.display = '';
+    });
+  };
+  verifyBtn.onclick = function () {
+    var u = uid();
+    if (!(u > 0)) { msg.textContent = '请填写正确的洛谷 UID'; return; }
+    msg.textContent = '验证中…';
+    verifyBtn.disabled = true;
+    post('/award/luogu/verify', { type: 'register', luoguUid: u }).then(function (r) {
+      verifyBtn.disabled = false;
+      if (!r.ok) { msg.textContent = r.message; return; }
+      location.href = r.data.redirect;
+    });
+  };
+  uidEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); codeBtn.click(); }
+  });
+})();
+</script>
+{% endblock %}
